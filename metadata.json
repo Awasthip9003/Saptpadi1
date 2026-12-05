@@ -1,0 +1,6 @@
+{
+  "name": "Saptapadi — Thoughtful Matrimonial Matchmaking",
+  "description": "Filter verified matrimonial profiles by city, community, education, career, and partner preferences with transparent compatibility matching.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

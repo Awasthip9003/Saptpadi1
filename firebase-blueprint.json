@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "Publicly indexable matrimonial member summary visible to owner and admin.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80,
+          "description": "Display name entered by the user."
+        },
+        "city": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "User city."
+        },
+        "lookingFor": {
+          "type": "string",
+          "enum": ["all", "bride", "groom"],
+          "description": "Partner gender preference."
+        },
+        "profession": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "User occupation or profession."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "admin"],
+          "description": "Role locked to user on self-registration."
+        },
+        "shortlistCount": {
+          "type": "integer",
+          "description": "Number of shortlisted profiles."
+        },
+        "sentCount": {
+          "type": "integer",
+          "description": "Number of sent interests."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "city",
+        "lookingFor",
+        "profession",
+        "role",
+        "shortlistCount",
+        "sentCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Isolated PII record for a registered user (email address).",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "createdAt", "updatedAt"]
+    },
+    "UserWorkspace": {
+      "title": "UserWorkspace",
+      "description": "Per-user isolated matchmaking preferences, shortlist, sent interests, and photo requests.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "preferences": {
+          "type": "object",
+          "description": "PartnerPreferences object."
+        },
+        "shortlistedIds": {
+          "type": "array",
+          "description": "Bounded list of shortlisted profile IDs (max 100)."
+        },
+        "acceptedIncomingIds": {
+          "type": "array",
+          "description": "Bounded list of accepted incoming proposal IDs (max 100)."
+        },
+        "photoRequestedIds": {
+          "type": "array",
+          "description": "Bounded list of photo-requested profile IDs (max 100)."
+        },
+        "sentInterests": {
+          "type": "array",
+          "description": "Bounded list of sent interest records (max 100)."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "uid",
+        "preferences",
+        "shortlistedIds",
+        "acceptedIncomingIds",
+        "photoRequestedIds",
+        "sentInterests",
+        "updatedAt"
+      ]
+    },
+    "ProfileVerification": {
+      "title": "ProfileVerification",
+      "description": "Admin-managed ID verification status override for matrimonial profiles.",
+      "type": "object",
+      "properties": {
+        "profileId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "verified": {
+          "type": "boolean"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["profileId", "verified", "updatedByUid", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserPublic" },
+      "description": "Registered user profile document isolated to owner and admin."
+    },
+    "/users/{userId}/private/{docId}": {
+      "schema": { "$ref": "#/entities/UserPrivate" },
+      "description": "Isolated PII subcollection storing user email."
+    },
+    "/users/{userId}/workspace/{docId}": {
+      "schema": { "$ref": "#/entities/UserWorkspace" },
+      "description": "Per-user matchmaking state (preferences, shortlist, interests, photo requests)."
+    },
+    "/profileVerifications/{profileId}": {
+      "schema": { "$ref": "#/entities/ProfileVerification" },
+      "description": "Admin-managed profile ID verification flags."
+    }
+  }
+}

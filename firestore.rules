@@ -1,0 +1,264 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Reusable hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedEmail() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerifiedEmail() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedEmail() &&
+        (
+          request.auth.token.email == 'pa1876220@gmail.com' ||
+          exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidStringList(arr, maxLen) {
+      return arr is list &&
+        arr.size() <= maxLen &&
+        (arr.size() == 0 || (arr[0] is string && arr[0].size() <= 64));
+    }
+
+    function isValidUserPublic(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'city',
+          'lookingFor',
+          'profession',
+          'role',
+          'shortlistCount',
+          'sentCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'city',
+          'lookingFor',
+          'profession',
+          'role',
+          'shortlistCount',
+          'sentCount',
+          'createdAt',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.displayName is string && data.displayName.size() >= 2 && data.displayName.size() <= 80 &&
+        data.city is string && data.city.size() >= 1 && data.city.size() <= 60 &&
+        data.lookingFor is string && data.lookingFor in ['all', 'bride', 'groom'] &&
+        data.profession is string && data.profession.size() <= 80 &&
+        data.role is string && data.role in ['user', 'admin'] &&
+        data.shortlistCount is int && data.shortlistCount >= 0 && data.shortlistCount <= 500 &&
+        data.sentCount is int && data.sentCount >= 0 && data.sentCount <= 500 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data, userId) {
+      return data.keys().hasAll(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'email', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserWorkspace(data, userId) {
+      return data.keys().hasAll([
+          'uid',
+          'preferences',
+          'shortlistedIds',
+          'acceptedIncomingIds',
+          'photoRequestedIds',
+          'sentInterests',
+          'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'uid',
+          'preferences',
+          'shortlistedIds',
+          'acceptedIncomingIds',
+          'photoRequestedIds',
+          'sentInterests',
+          'updatedAt'
+        ]) &&
+        data.uid is string && data.uid == userId && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.preferences is map && data.preferences.keys().size() <= 20 &&
+        isValidStringList(data.shortlistedIds, 100) &&
+        isValidStringList(data.acceptedIncomingIds, 100) &&
+        isValidStringList(data.photoRequestedIds, 100) &&
+        data.sentInterests is list && data.sentInterests.size() <= 100 &&
+        (data.sentInterests.size() == 0 || data.sentInterests[0] is map) &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidProfileVerification(data, profileId) {
+      return data.keys().hasAll(['profileId', 'verified', 'updatedByUid', 'updatedAt']) &&
+        data.keys().hasOnly(['profileId', 'verified', 'updatedByUid', 'updatedAt']) &&
+        data.profileId is string && data.profileId == profileId && data.profileId.size() <= 128 &&
+        data.verified is bool &&
+        data.updatedByUid is string && data.updatedByUid.size() >= 1 && data.updatedByUid.size() <= 128 &&
+        data.updatedAt is timestamp;
+    }
+
+    // Users collection: strict per-user ownership + admin oversight
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        isValidUserPublic(incoming(), userId) &&
+        incoming().uid == request.auth.uid &&
+        incoming().role == 'user' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(userId) &&
+        isValidUserPublic(incoming(), userId) &&
+        incoming().uid == existing().uid &&
+        incoming().role == existing().role &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        (
+          isAdmin() ||
+          (
+            isOwner(userId) &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'displayName',
+              'city',
+              'lookingFor',
+              'profession',
+              'shortlistCount',
+              'sentCount',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(userId) && isAdmin();
+
+      // Isolated PII subcollection (email)
+      match /private/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(userId) &&
+          isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserPrivate(incoming(), userId) &&
+          (
+            exists(/databases/$(database)/documents/users/$(userId)) ||
+            existsAfter(/databases/$(database)/documents/users/$(userId))
+          ) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) &&
+          isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserPrivate(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['email', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(docId) && isAdmin();
+      }
+
+      // Isolated per-user matchmaking workspace
+      match /workspace/{docId} {
+        allow get: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+        allow list: if isOwner(userId) || isAdmin();
+
+        allow create: if isValidId(userId) &&
+          isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserWorkspace(incoming(), userId) &&
+          (
+            exists(/databases/$(database)/documents/users/$(userId)) ||
+            existsAfter(/databases/$(database)/documents/users/$(userId))
+          ) &&
+          incoming().updatedAt == request.time;
+
+        allow update: if isValidId(userId) &&
+          isValidId(docId) &&
+          isOwner(userId) &&
+          isValidUserWorkspace(incoming(), userId) &&
+          incoming().uid == existing().uid &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'preferences',
+            'shortlistedIds',
+            'acceptedIncomingIds',
+            'photoRequestedIds',
+            'sentInterests',
+            'updatedAt'
+          ]);
+
+        allow delete: if isValidId(userId) && isValidId(docId) && (isOwner(userId) || isAdmin());
+      }
+    }
+
+    // Admin-managed profile ID verification flags
+    match /profileVerifications/{profileId} {
+      allow get: if isValidId(profileId) && isVerifiedEmail();
+      allow list: if isVerifiedEmail() && resource.data.profileId is string;
+
+      allow create: if isValidId(profileId) &&
+        isAdmin() &&
+        isValidProfileVerification(incoming(), profileId) &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(profileId) &&
+        isAdmin() &&
+        isValidProfileVerification(incoming(), profileId) &&
+        incoming().profileId == existing().profileId &&
+        incoming().updatedByUid == request.auth.uid &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'verified',
+          'updatedByUid',
+          'updatedAt'
+        ]);
+
+      allow delete: if isValidId(profileId) && isAdmin();
+    }
+
+    // Explicit admin lookup collection (immutable from client)
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list, create, update, delete: if false;
+    }
+  }
+}
