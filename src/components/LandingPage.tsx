@@ -2,6 +2,10 @@ import React, { useState } from 'react';
 import { ArrowRight, HeartHandshake, Lock, ShieldCheck, SlidersHorizontal, Sparkles } from 'lucide-react';
 import { Copy } from '../i18n/translations';
 import { Language } from '../types/matrimony';
+import landingHeroImg from '../assets/images/landing_hero_ceremony_1796470033104.jpg';
+import landingFamilyImg from '../assets/images/landing_family_meeting_1796470032198.jpg';
+import landingCoupleOneImg from '../assets/images/landing_story_couple_one_1796470034296.jpg';
+import landingCoupleTwoImg from '../assets/images/landing_story_couple_two_1796470034153.jpg';
 
 interface LandingPageProps {
   lang: Language;
@@ -183,7 +187,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <div className="lg:col-span-6">
               <div className="relative h-72 sm:h-96 lg:h-full lg:min-h-[420px] rounded-2xl overflow-hidden border border-[#E7E2DA]">
                 <EditorialImage
-                  src="/src/assets/images/landing_hero_ceremony_1796470033104.jpg"
+                  src={landingHeroImg}
                   alt={copy.landingHeroCaption}
                   className="w-full h-full object-cover"
                 />
@@ -264,7 +268,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               </div>
               <div className="h-64 md:h-auto min-h-[260px]">
                 <EditorialImage
-                  src="/src/assets/images/landing_family_meeting_1796470032198.jpg"
+                  src={landingFamilyImg}
                   alt={copy.landingCap1Title}
                   className="w-full h-full object-cover"
                 />
@@ -368,7 +372,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <article className="bg-white border border-[#E7E2DA] rounded-2xl overflow-hidden">
               <div className="aspect-[4/3] w-full overflow-hidden">
                 <EditorialImage
-                  src="/src/assets/images/landing_story_couple_one_1796470034296.jpg"
+                  src={landingCoupleOneImg}
                   alt={copy.landingStory1Names}
                   className="w-full h-full object-cover"
                 />
@@ -389,7 +393,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <article className="bg-white border border-[#E7E2DA] rounded-2xl overflow-hidden">
               <div className="aspect-[4/3] w-full overflow-hidden">
                 <EditorialImage
-                  src="/src/assets/images/landing_story_couple_two_1796470034153.jpg"
+                  src={landingCoupleTwoImg}
                   alt={copy.landingStory2Names}
                   className="w-full h-full object-cover"
                 />

@@ -107,28 +107,39 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           displayName: fbUser.displayName || '',
         }),
       });
-      const sessionJson = (await sessionRes.json()) as {
-        token?: string;
-        user?: AuthUser;
-        preferences?: PartnerPreferences;
-        error?: string;
-      };
 
-      if (!sessionRes.ok || !sessionJson.token || !sessionJson.user) {
-        setErrorMsg(
-          sessionJson.error || 'Could not verify Google account with server.'
-        );
-        return;
+      const contentType = sessionRes.headers.get('content-type') || '';
+      const isStaticHost =
+        sessionRes.status === 404 ||
+        sessionRes.status === 405 ||
+        !contentType.includes('application/json');
+
+      let resolvedToken = idToken;
+      let resolvedPrefs: PartnerPreferences = DEFAULT_PREFERENCES;
+
+      if (!isStaticHost) {
+        const sessionJson = (await sessionRes.json()) as {
+          token?: string;
+          user?: AuthUser;
+          preferences?: PartnerPreferences;
+          error?: string;
+        };
+
+        if (!sessionRes.ok || !sessionJson.token || !sessionJson.user) {
+          setErrorMsg(
+            sessionJson.error || 'Could not verify Google account with server.'
+          );
+          return;
+        }
+        resolvedToken = sessionJson.token;
+        resolvedPrefs = sessionJson.preferences || DEFAULT_PREFERENCES;
       }
 
-      const existingBundle = await fetchUserBundle(
-        fbUser.uid,
-        sessionJson.preferences || DEFAULT_PREFERENCES
-      );
+      const existingBundle = await fetchUserBundle(fbUser.uid, resolvedPrefs);
 
       if (existingBundle) {
         onAuthenticated(
-          sessionJson.token,
+          resolvedToken,
           {
             uid: fbUser.uid,
             name: existingBundle.profile.displayName,
@@ -141,7 +152,7 @@ export const AuthGate: React.FC<AuthGateProps> = ({
         );
       } else {
         setPendingFirebaseUser(fbUser);
-        setPendingToken(sessionJson.token);
+        setPendingToken(resolvedToken);
         setRegName(fbUser.displayName || '');
       }
     } catch (err) {
@@ -209,6 +220,15 @@ export const AuthGate: React.FC<AuthGateProps> = ({
           password: adminPassword,
         }),
       });
+      const contentType = res.headers.get('content-type') || '';
+      if (res.status === 404 || res.status === 405 || !contentType.includes('application/json')) {
+        setErrorMsg(
+          lang === 'mr'
+            ? 'अ‍ॅडमिन मोडसाठी बॅकएंड सर्व्हर आवश्यक आहे (GitHub Pages वर फक्त युजर लॉगिन चालते).'
+            : 'Admin mode requires full-stack hosting with the backend server.'
+        );
+        return;
+      }
       const data = (await res.json()) as {
         token?: string;
         user?: AuthUser;

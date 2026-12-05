@@ -315,6 +315,17 @@ export default function App() {
           setAuthSession(null);
           return;
         }
+        const contentType = res.headers.get('content-type') || '';
+        if (
+          res.status === 404 ||
+          res.status === 405 ||
+          !contentType.includes('application/json')
+        ) {
+          const local = filterAndSortProfiles(PROFILES, nextFilters, nextPrefs);
+          setSearchResults(local.results);
+          setSearchFacets(local.facets);
+          return;
+        }
         if (!res.ok) throw new Error('Search failed');
         const data = (await res.json()) as {
           results: RankedMatchResult[];
@@ -352,6 +363,15 @@ export default function App() {
         });
         if (res.status === 401) {
           setAuthSession(null);
+          return;
+        }
+        const contentType = res.headers.get('content-type') || '';
+        if (
+          res.status === 404 ||
+          res.status === 405 ||
+          !contentType.includes('application/json')
+        ) {
+          setTopFiveMatches(getTopMatches(PROFILES, nextPrefs, 5));
           return;
         }
         if (!res.ok) throw new Error('Top matches failed');
